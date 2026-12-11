@@ -14,12 +14,14 @@ def pipe(m, A, D, L, T, K=0.0):
     )
 
 
-def solve(fun, guess):
+def solve(fun, guess, trace=None):
     """후방 오일러 압력 잔차(Pa)를 뉴턴법으로 푼다. 유량 하한 없음."""
     x = guess[:]
     n = len(x)
     for _ in range(32):
         r = fun(x)
+        if trace is not None:
+            trace.append((x[:], r[:]))
         if max(map(abs, r)) < 2e-7:
             return x
         A = [[0.0] * n for _ in x]
@@ -49,7 +51,7 @@ class Pumps:
 
     def __init__(self, c):
         self.c = c
-        self.p = PrimaryPumps(c.test)
+        self.p = PrimaryPumps(c.boundary)
         self.x = c.start[:]
         m = c.total / 2
         self.base = [self.p.csv_speed_rpm(0, i) for i in (1, 2)]
@@ -57,39 +59,41 @@ class Pumps:
         initial = [self.p.head_Pa(0, i, m) for i in (1, 2)]
         ref = (
             42.4 * PSI + pipe(m, AH, 0.303, 0.826, c.pool, 0.5)
-            if c.test == "SHRT17"
+            if c.boundary == "SHRT17"
             else sum(initial) / 2
         )
         self.offset = [ref - v for v in initial]
 
-    def branch(self, x, i, t, dt):
+    def branch(self, x, i, t, dt, details=None):
+        """한 펌프 i의 HP·LP 입구관 끝 환산압 [Pa]. x는 아직 반복 중인 후보 유량이다."""
         c = self.c
         h, l = x[2 * i : 2 * i + 2]
         oldh, oldl = self.x[2 * i : 2 * i + 2]
         m = (h + l) * c.pump_ratio
         rate = 1 / dt if dt else 0
-        rpm = self.p.csv_speed_rpm(t, i + 1)
+        rpm = self.p.csv_speed_rpm(c.bc_time(t), i + 1)
         if c.test == "SHRT17" and t >= (42.0, 51.0)[i]:
             rpm = 0.0
         head = smooth_head(rpm, m)
         head += self.offset[i] * (rpm / self.base[i]) ** 2
-        feed = (
-            pipe(m, AH, 0.303, 2.990, c.pool, 0.5)
-            + 4.064 / AH * (m - (oldh + oldl) * c.pump_ratio) * rate
-        )
-        ph = (
-            head
-            - feed
-            - pipe(h, AH, 0.303, 6.058, c.pool, 1.8)
-            - 6.058 / AH * (h - oldh) * rate
-        )
-        pl = (
-            head
-            - feed
-            - pipe(l, 0.0186, 0.154, 1.214, c.pool, 0.5)
-            - pipe(l, AL, 0.102, 13.869, c.pool, 4.2)
-            - (1.214 / 0.0186 + 13.869 / AL) * (l - oldl) * rate
-        )
+        # 펌프 본체 1.074 m는 관성에만 포함한다. 회전자 손실은 head에 이미 들어 있다.
+        feed_loss = pipe(m, AH, 0.303, 2.990, c.pool, 0.5)
+        feed_I = 4.064 / AH * (m - (oldh + oldl) * c.pump_ratio) * rate
+        feed = feed_loss + feed_I
+        hp_loss = pipe(h, AH, 0.303, 6.058, c.pool, 1.8)
+        hp_I = 6.058 / AH * (h - oldh) * rate
+        lp_wide = pipe(l, 0.0186, 0.154, 1.214, c.pool, 0.5)
+        lp_narrow = pipe(l, AL, 0.102, 13.869, c.pool, 4.2)
+        lp_I = (1.214 / 0.0186 + 13.869 / AL) * (l - oldl) * rate
+        ph = head - feed - hp_loss - hp_I
+        pl = head - feed - lp_wide - lp_narrow - lp_I
+        if details is not None:
+            details.update(
+                feed_loss=feed_loss,
+                feed_I=feed_I,
+                loss=(hp_loss, lp_wide + lp_narrow),
+                inertia=(hp_I, lp_I),
+            )
         return ph, pl, head, rpm, m
 
     def pressures(self, x, t, dt):
@@ -133,6 +137,7 @@ class Pumps:
         )
 
     def step(self, r, dt):
+        """고정된 하부 HP·LP 압력 이력으로 ①만 다시 푼다. 전체 유량 결정은 tools.prepare_pressure에 있다."""
         t = r["time_s"]
         target = [r["p_hp_Pa"], r["p_lp_Pa"]] * 2
 

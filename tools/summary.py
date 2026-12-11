@@ -68,7 +68,7 @@ def diagram(path, case, rows):
         curve(r, "T_K", 0, 900, 550, high, 80, 108, 910, 192, colors[j])
     for x, lo, hi, top in [
         (80, 0, 60, 500),
-        (573, 60, 900, 20 if case == "SHRT17" else 60),
+        (573, 60, 900, 500 if case == "NORMAL" else (20 if case == "SHRT17" else 60)),
     ]:
         text(x, 381, f"{lo}–{hi} s     02  유량  [kg/s]", 17, 700)
         grid(
@@ -83,7 +83,9 @@ def diagram(path, case, rows):
     text(
         515,
         601,
-        "좌우 그래프의 시간축과 유량축 범위가 다름",
+        "두 시간 구간 모두 정상 운전점 유지"
+        if case == "NORMAL"
+        else "좌우 그래프의 시간축과 유량축 범위가 다름",
         14,
         400,
         "#485c75",
@@ -175,6 +177,16 @@ def report(test):
             ]
             lines.append(f"|{t:g}|" + "".join(f"{float(value):.2f}|" for value in v))
     q = [r for r in rows[-1] if int(r["low_Pe"])]
+    if test == "NORMAL":
+        lines += [
+            "",
+            "## 정상 기준",
+            "",
+            "SHRT-17의 초기 운전점과 2차측 경계, 출력, 회전수를 900초 동안 그대로 유지했다. 상부 플레넘과 IHX 사이의 차압은 공간에 따른 값으로 남는다. [펌프 수식과 경로별 검산](../../docs/pumps.md)",
+            "",
+        ]
+        (folder / "README.md").write_text("\n".join(lines), encoding="utf8")
+        return
     lines += [
         "",
         "## 해석 시 주의할 점",
@@ -196,5 +208,5 @@ def report(test):
 
 
 if __name__ == "__main__":
-    for test in ("SHRT17", "SHRT45R"):
+    for test in ("NORMAL", "SHRT17", "SHRT45R"):
         report(test)

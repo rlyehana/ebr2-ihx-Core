@@ -1,5 +1,9 @@
 # ebr2-ihx-Core
 
+**① 펌프부터 검토하려면 [회전수에서 네 분기 유량을 구하는 과정](docs/pumps.md)을 먼저 읽으면 된다.** 51초의 실제 반복값과 900초의 구동력·저항을 대입해 설명한다.
+
+[정상운전 기준](results/NORMAL/README.md) · [세 조건의 펌프 그래프](docs/pump_flow.svg) · [유량 결정 코드](tools/prepare_pressure.py)
+
 EBR-II의 노심을 포함한 1차 소듐 계통을 **네 개의 독립 실행 파일**로 나눴다. 외부 풀은 시험별로 온도를 고정한다. 각 단계의 출구를 CSV로 저장하므로 한 구성품만 고쳐서 다시 계산할 수 있다.
 
 [SHRT-17 물성표와 그래프](results/SHRT17/README.md) · [SHRT-45R 물성표와 그래프](results/SHRT45R/README.md) · [계산식과 가정](docs/model.md) · [CSV 열과 출처](docs/data.md)
@@ -55,6 +59,15 @@ python stage4_ihx.py --test SHRT45R --input scratch/my_zpipe.csv --output scratc
 ```
 
 펌프 회전수만으로 계통 유량을 정할 수 없어 **하부 입구의 계산 압력표**를 동봉했다. 하류 저항, 발열, EM 전류 등 유량에 영향을 주는 조건을 바꿔 전체 유량을 다시 결정할 때만 `python -m tools.prepare_pressure --test SHRT17`을 실행한 뒤 해당 시험 네 단계를 순서대로 실행한다. 이 도구는 네 구성품의 시간별 수력 피드백을 사용해 압력표를 갱신한다. 평소 개별 실행에서는 다른 단계의 계산기를 호출하지 않는다.
+
+정상 기준은 SHRT-17의 0초 경계조건과 회전수를 유지한다. 각 실행 파일의 `--test`에 `NORMAL`, `SHRT17`, `SHRT45R` 중 하나를 지정한다. 예를 들어 다음 두 명령은 서로 다른 계산을 한다.
+
+```powershell
+# 전체 유로의 부력과 저항으로 운전점을 구하고 압력표를 저장한다.
+python -m tools.prepare_pressure --test NORMAL
+# 방금 저장한 압력표를 읽어 펌프 입구관 유량을 다시 푼다.
+python stage1_pumps.py --test NORMAL
+```
 
 대표 시각 표와 그림은 `python -m tools.summary`로 갱신한다. `python -m unittest -v`는 입력 구분, 네 경계의 물성 전달, 질량수지, 압력, EM 적용 횟수, 열수지와 노드 출력을 점검한다.
 

@@ -11,7 +11,7 @@ class Exchanger:
 
     def __init__(self, c):
         self.c = c
-        self.hx = IHXComponent(c.test, n_nodes=80, outlet_elev_m=2.302)
+        self.hx = IHXComponent(c.boundary, n_nodes=80, outlet_elev_m=2.302)
         self.old = c.hx
         self.rest = 0.0
 
@@ -45,14 +45,14 @@ class Exchanger:
         m = r["mdot_kg_s"] * c.hx_ratio
         if dt:
             dp, loss, buoy, I = self.path(m, dt)
-            out = self.hx.step(dt, T, m, t)
+            out = self.hx.step(dt, T, m, c.bc_time(t))
         else:
-            out = self.hx.init_steady(T, m, t)
+            out = self.hx.init_steady(T, m, c.bc_time(t))
             self.rest = (r["p_star_Pa"] - self.path(m, 0)[0]) / (m / c.hx) ** 2
             dp, loss, buoy, I = self.path(m, 0)
         self.old = m
         hx = self.hx.model
-        sec, ms = self.hx.secondary_bc(t)
+        sec, ms = self.hx.secondary_bc(c.bc_time(t))
         pe = min(m * hx.Dh1 / hx.A1 * cp_na(v) / k_na(v) for v in hx.T1)
         v = self.hx.last
         return port(

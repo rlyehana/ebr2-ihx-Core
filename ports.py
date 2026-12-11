@@ -14,11 +14,16 @@ INPUT = ROOT / "inputs"
 NAMES = ("pressure", "01_pumps", "02_reactor", "03_em_zpipe", "04_ihx")
 G = 9.80665
 PSI = 6894.757293
+CASES = ("NORMAL", *FLOW_GPM)
 
 
 class Case:
     def __init__(self, test):
+        if test not in CASES:
+            raise ValueError(test)
         self.test = test
+        # 정상 기준에는 17의 초기 열수력 조건만 사용한다. 시간축은 유지한다.
+        self.boundary = test = "SHRT17" if test == "NORMAL" else test
         self.pool = 624.71 if test == "SHRT17" else f_to_k(CORE_INLET_F[test])
         self.rho0 = rho_na(self.pool)
         # 기존 망의 초기 분기와 우회비. 45R은 해당 시험의 총유량과 누설비를 사용한다.
@@ -50,6 +55,9 @@ class Case:
         self.hx_ratio = self.hx / self.z
         self.pout0 = 6.36 * PSI * (self.hot / 455.36) ** 2
         self.start = [self.h0 / 2, self.l0 / 2] * 2
+
+    def bc_time(self, t):
+        return 0.0 if self.test == "NORMAL" else t
 
     def hot_flow(self, h, l):
         return (self.active + self.bypass) * h + l
@@ -143,7 +151,7 @@ def process(stage, c, path, output, detail=None):
 
 def cli(cls):
     ap = argparse.ArgumentParser(description=cls.__doc__)
-    ap.add_argument("--test", choices=list(FLOW_GPM), default="SHRT17")
+    ap.add_argument("--test", choices=CASES, default="SHRT17")
     ap.add_argument("--input", type=Path)
     ap.add_argument("--output", type=Path)
     a = ap.parse_args()

@@ -11,7 +11,7 @@ class HotLeg:
 
     def __init__(self, c):
         self.c = c
-        self.p = PrimaryPumps(c.test)
+        self.p = PrimaryPumps(c.boundary)
         self.z = ZPipe(parts_per_region=2)
         self.z.T_ambient_K = c.pool
         self.old = c.z
@@ -25,7 +25,7 @@ class HotLeg:
             + G * (self.c.rho0 - rho_na(self.z.Tf[-1])) * (4.939 - Z_OUT_M)
         )
         inertia = h["L_over_A_m_inv"] * (m - self.old) / dt if dt else 0.0
-        em = self.p.em_dp_Pa(t)
+        em = self.p.em_dp_Pa(self.c.bc_time(t))
         return h["dp_loss_Pa"] + inertia - buoy - em, h["dp_loss_Pa"], buoy, inertia, em
 
     def step(self, r, dt):
@@ -49,7 +49,7 @@ class HotLeg:
             T_in_K=T,
             mdot_in_kg_s=r["mdot_kg_s"],
             leak_kg_s=r["mdot_kg_s"] - m,
-            em_A=self.p.em_current_A(t),
+            em_A=self.p.em_current_A(c.bc_time(t)),
             em_head_Pa=em,
             z_loss_Pa=loss,
             z_buoy_Pa=buoy,

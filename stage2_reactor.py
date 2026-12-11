@@ -224,8 +224,8 @@ class Reactor:
 
     def __init__(self, c):
         self.c = c
-        self.chan, self.share, self.weights = channels(c.test)
-        self.power = power_schedule(c.test)
+        self.chan, self.share, self.weights = channels(c.boundary)
+        self.power = power_schedule(c.boundary)
         self.lower = LowerPlenum()
         self.upper = UpperPlenum(mode="two_zone")
         self.old = [c.h0, c.l0]
@@ -270,7 +270,7 @@ class Reactor:
         h, l = r["hp_kg_s"], r["lp_kg_s"]
         if min(h, l) <= 0 or abs(h + l - r["mdot_kg_s"]) > 1e-6:
             raise ValueError("HP/LP 합산 유량 확인")
-        P = self.power(t)
+        P = self.power(self.c.bc_time(t))
         pin = [r["p_hp_Pa"], r["p_lp_Pa"]]
         if dt:
             dp = [self.path(j, m, dt) for j, m in enumerate((h, l))]
@@ -355,7 +355,7 @@ class Reactor:
                     "node": k + 1,
                     "z_lo_m": 0.369 * k / 12,
                     "z_hi_m": 0.369 * (k + 1) / 12,
-                    "source_W": self.power(t) * self.share[j] * q,
+                    "source_W": self.power(self.c.bc_time(t)) * self.share[j] * q,
                     "Na_K": f,
                     "effective_solid_K": s,
                 }
