@@ -273,6 +273,7 @@ class IHXModel:
         k_form_shell: float = 0.0,
         T_init_K: float = 625.0,
         length_mode: str = "active",
+        outlet_elev_m: float = PRIMARY_OUTLET_ELEV_M,
     ) -> None:
         """length_mode:
         - 'active' (기본): 1차측이 실제로 튜브를 따라 흐르는 구간만 열전달 길이로 사용
@@ -300,7 +301,7 @@ class IHXModel:
         self.length_mode = length_mode.lower()
         if self.length_mode == "active":
             self.z_top: float = PRIMARY_INLET_ELEV_M
-            self.z_bot: float = PRIMARY_OUTLET_ELEV_M
+            self.z_bot: float = outlet_elev_m
         elif self.length_mode == "full":
             self.z_top = float(g["fig_upper_tubesheet_elev_m"])
             self.z_bot = float(g["fig_lower_tubesheet_bottom_elev_m"])
@@ -713,6 +714,7 @@ def create_ihx(
     use_secondary_plena: bool = False,
     k_form_shell: float = 0.0,
     length_mode: str = "active",
+    outlet_elev_m: float = PRIMARY_OUTLET_ELEV_M,
 ) -> IHXModel:
     """IHX 모델 인스턴스 생성."""
     return IHXModel(
@@ -723,6 +725,7 @@ def create_ihx(
         use_secondary_plena=use_secondary_plena,
         k_form_shell=k_form_shell,
         length_mode=length_mode,
+        outlet_elev_m=outlet_elev_m,
     )
 
 

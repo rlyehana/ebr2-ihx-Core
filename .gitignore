@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.vscode/
+.env*
+*.pem
+*.key
+*.pdf
+*.docx
+*.pptx
+*.zip
+*.log
+private/
+scratch/
+.ruff_cache/
+*.tmp
