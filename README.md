@@ -1,5 +1,9 @@
 # ebr2-ihx-Core
 
+**주펌프 검토** · [초기 압력 보정과 회전자 저항 분석 PDF](output/pdf/EBR-II_pump_pressure_audit.pdf) · [실험 오차표와 재실행 방법](review/pumps/README.md)
+
+SHRT-17의 55.15%는 900초 고압 유로 한 경로에서 계산한 손실 비율이다. 직접 계측된 펌프별 차압 비율은 확인되지 않았다. 기존 기준 계산은 유지하고 원문 입력을 대조한 결과를 별도로 기록했다.
+
 **① 펌프부터 검토하려면 [회전수에서 네 분기 유량을 구하는 과정](docs/pumps.md)을 먼저 읽으면 된다.** 51초의 실제 반복값과 900초의 구동력·저항을 대입해 설명한다.
 
 [정상운전 기준](results/NORMAL/README.md) · [세 조건의 펌프 그래프](docs/pump_flow.svg) · [유량 결정 코드](tools/prepare_pressure.py)

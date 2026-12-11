@@ -6,6 +6,8 @@ __pycache__/
 *.pem
 *.key
 *.pdf
+# 직접 작성한 검토 결과 1건만 포함한다.
+!/output/pdf/EBR-II_pump_pressure_audit.pdf
 *.docx
 *.pptx
 *.zip

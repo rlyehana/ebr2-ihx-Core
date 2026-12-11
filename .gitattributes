@@ -6,4 +6,6 @@
 /tools/*.py text eol=lf
 /docs/*.md text eol=lf
 /docs/*.svg text eol=lf
+/review/pumps/*.csv text eol=lf
+/review/pumps/*.md text eol=lf
 /경계조건_CSV/*.csv text eol=lf
