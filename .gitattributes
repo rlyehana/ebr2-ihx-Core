@@ -3,6 +3,7 @@
 /results/**/*.md text eol=lf
 /results/**/*.svg text eol=lf
 /*.py text eol=lf
+/analysis/*.py text eol=lf
 /tools/*.py text eol=lf
 /docs/*.md text eol=lf
 /docs/*.svg text eol=lf

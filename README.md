@@ -1,91 +1,60 @@
-# ebr2-ihx-Core
+# EBR-II 1차 소듐 계통 열수력 해석
 
-**주펌프 검토** · [초기 압력 보정과 회전자 저항 분석 PDF](output/pdf/EBR-II_pump_pressure_audit.pdf) · [실험 오차표와 재실행 방법](review/pumps/README.md)
+EBR-II의 정상 운전, SHRT-17 및 SHRT-45R을 계산하고 공개 계측 곡선과 비교한 검토본이다. 정상 운전점과 두 과도 계산의 재현을 확인했으며, 저압 분기 유량과 일부 온도 피크의 실험 검증은 남아 있다.
 
-SHRT-17의 55.15%는 900초 고압 유로 한 경로에서 계산한 손실 비율이다. 직접 계측된 펌프별 차압 비율은 확인되지 않았다. 기존 기준 계산은 유지하고 원문 입력을 대조한 결과를 별도로 기록했다.
+**[노형 → 사고 시나리오 → 네 단계 수식 → 실행 방법](docs/analysis-guide.md)** · **[계산 결과와 실험 비교](results/coupled/README.md)**
 
-**① 펌프부터 검토하려면 [회전수에서 네 분기 유량을 구하는 과정](docs/pumps.md)을 먼저 읽으면 된다.** 51초의 실제 반복값과 900초의 구동력·저항을 대입해 설명한다.
+## 1. 노형과 계산할 시험
 
-[정상운전 기준](results/NORMAL/README.md) · [세 조건의 펌프 그래프](docs/pump_flow.svg) · [유량 결정 코드](tools/prepare_pressure.py)
+EBR-II는 풀형 소듐냉각 고속로다. 주펌프 두 대의 고압·저압 분기가 노심 안쪽과 외곽을 별도로 공급한다. 냉각재는 상부 플레넘에서 섞여 Z-pipe와 중간열교환기(IHX)를 거쳐 외부 풀로 돌아온다.
 
-EBR-II의 노심을 포함한 1차 소듐 계통을 **네 개의 독립 실행 파일**로 나눴다. 외부 풀은 시험별로 온도를 고정한다. 각 단계의 출구를 CSV로 저장하므로 한 구성품만 고쳐서 다시 계산할 수 있다.
+| 조건 | 모델에서 재현한 상황 |
+|---|---|
+| 정상 | SHRT-17의 초기 회전수·출력·입구 조건 유지 |
+| SHRT-17 | 1차·중간계통 펌프 전원 상실, 원자로 정지, 보조 EM 펌프 꺼짐 |
+| SHRT-45R | 1차·중간계통 펌프 전원 상실, 제어봉 자동 삽입 억제, 보조 EM 펌프 배터리 운전 |
 
-[SHRT-17 물성표와 그래프](results/SHRT17/README.md) · [SHRT-45R 물성표와 그래프](results/SHRT45R/README.md) · [계산식과 가정](docs/model.md) · [CSV 열과 출처](docs/data.md)
+## 2. 네 단계와 코드
 
-```mermaid
-flowchart TB
-    P["외부 소듐 풀 · 온도 고정"] --> A1["① 주펌프 1"]
-    P --> A2["① 주펌프 2"]
-    A1 --> H["② 하부 HP → 고압 노심 12칸"]
-    A2 --> H
-    A1 --> L["② 하부 LP → 외곽 노심 12칸"]
-    A2 --> L
-    H --> M["우회 합류 → 상부 A → 상부 B"]
-    L --> M
-    M --> Z["③ Z-pipe 18칸 · S4에서 EM 양정"]
-    Z --> X["④ IHX 80칸 · 1차 / 벽 / 2차"]
-    X --> R["풀 귀환 온도 기록"]
-    R -. "풀 온도 고정" .-> P
-```
+~~~mermaid
+flowchart LR
+    P["고정 온도 소듐 풀"] --> A["① 주펌프 1·2<br/>각각 HP·LP로 분기"]
+    A --> B["② HP·LP 하부 플레넘 → 35개 등가 노심 채널 → 상부 플레넘"]
+    B --> C["③ Z-pipe와 보조 EM 펌프"]
+    C --> D["④ IHX 1차·벽·2차"]
+    D --> P
+~~~
 
-## 어느 파일부터 열면 되는가
+| 단계 | 무엇을 계산하는가 | 현재 연동 모델의 코드 |
+|---|---|---|
+| ① 펌프·분기 | 회전수와 펌프 곡선으로 양정을 구하고 관로·밸브 손실과 함께 분기 압력을 계산 | [펌프](stage1_pumps.py), [밸브·역류](analysis/pumps.py) |
+| ② 플레넘·노심 | 채널 공통 차압과 유량합을 풀고, 발열부·비발열부의 열저장과 연료봉의 네 온도를 계산 | [채널 유량·열 연동](analysis/channel_flow.py), [노심·연료봉](analysis/core.py) |
+| ③ EM·Z-pipe | 전류에 따른 EM 양정, 소듐과 관 벽의 열교환, 외부 풀 열손실 계산 | [Z-pipe](stage3_em_zpipe.py), [벽 전도](analysis/heat_structures.py) |
+| ④ IHX | 1차 소듐·벽·2차 소듐의 온도와 1차 귀환 유량 계산 | [IHX 연결](stage4_ihx.py), [열교환기](components/ihx/ihx.py) |
 
-|순서|실행 파일|입력|출력|
-|---|---|---|---|
-|①|[stage1_pumps.py](stage1_pumps.py)|고정 풀 온도, 주펌프 회전수, 계산된 HP·LP 배압|[01_pumps.csv](results/SHRT17/01_pumps.csv) 두 펌프와 입구관별 유량·압력|
-|②|[stage2_reactor.py](stage2_reactor.py)|①, 시험별 출력표, 35군과 12개 높이|[02_reactor.csv](results/SHRT17/02_reactor.csv) 하부·노심·상부 온도와 [노드별 값](results/SHRT17/02_reactor_nodes.csv)|
-|③|[stage3_em_zpipe.py](stage3_em_zpipe.py)|②, EM 전류, 외부 풀 온도|[03_em_zpipe.csv](results/SHRT17/03_em_zpipe.csv) 압력 상승, 관 열손실과 출구 물성|
-|④|[stage4_ihx.py](stage4_ihx.py)|③, IHX 2차측 입구 온도와 유량|[04_ihx.csv](results/SHRT17/04_ihx.csv) 1차 귀환 물성, 2차 출구와 열수지|
+전체 유량은 네 단계의 압력수지로 정한다. 구성품 모델과 CSV 인터페이스는 각각 유지한다. 한 단계만 따로 검토할 때는 아래의 기존 독립 실행 자료를 참고한다.
 
-표의 CSV 링크는 SHRT-17 예시다. SHRT-45R도 [같은 구조](results/SHRT45R)다. 팀원의 펌프·플레넘·Z-pipe·IHX를 사용하며, **노심은 기존 자체 해석의 2영역 × 12축방향 노드 열저장 모델**을 적용했다. 팀원의 임시 노심과 단일 통합 실행기, 변온 풀 모델은 포함하지 않았다.
+## 3. 실행과 결과
 
-## 실행
+저장소 루트에서 Python 3.10 이상으로 실행한다. 추가 패키지는 계산에 필요하지 않다.
 
-저장소 루트에서 Python 3.10 이상을 사용한다. 표준 라이브러리만 필요하다. 기본 시험은 SHRT-17이다. 같은 출력 이름을 다시 사용하면 기존 CSV가 갱신된다.
+~~~powershell
+python -B -m analysis --case all
+~~~
 
-```powershell
-python stage1_pumps.py
-python stage2_reactor.py
-python stage3_em_zpipe.py
-python stage4_ihx.py
-```
+- 정상 120초, SHRT-17과 SHRT-45R 각 900초를 계산한다.
+- `scratch/coupled`에 유량·온도 이력, 선택 시각의 노드 온도, 실험 대조표가 생긴다.
+- 빠른 실행 확인은 `python -B -m analysis --case SHRT17 --until 2`로 할 수 있다. 기존 결과와 분리하려면 `--output scratch/smoke`를 붙인다.
+- [계산과 실험의 비교표·그래프](results/coupled/README.md)에 기본 실행의 결과를 정리했다.
 
-저장된 ②의 결과를 그대로 쓰고 **③만 따로 검토**하려면 아래 한 줄로 충분하다. 기본 결과를 보존하려면 별도 출력 경로를 준다.
+## 4. 실험 대조에서 확인한 범위
 
-```powershell
-python stage3_em_zpipe.py --test SHRT45R --input results/SHRT45R/02_reactor.csv --output scratch/my_zpipe.csv
-```
+정상 운전점은 유지됐다. SHRT-17에서 2번 저압관의 유동 방향이 실험 곡선과 달랐다. SHRT-45R에서 2번 저압관 평균 유량은 2.120 kg/s였고 실험 판독 평균은 1.265 kg/s였다. 계측 위치, 온도 결측, 모델 경계조건은 [검증 결과](results/coupled/README.md)에 정리했다.
 
-④도 이 새 파일로 돌리려면 다음처럼 입력을 지정한다.
+## 기존 독립 실행과 검토 이력
 
-```powershell
-python stage4_ihx.py --test SHRT45R --input scratch/my_zpipe.csv --output scratch/my_ihx.csv
-```
+- [기존 네 단계 독립 실행 모델의 설명](docs/model.md) · [단계별 CSV 규격](docs/data.md) · [펌프 개별 실행](docs/pumps.md)
+- [기존 정상운전 결과](results/NORMAL/README.md) · [기존 SHRT-17 결과](results/SHRT17/README.md) · [기존 SHRT-45R 결과](results/SHRT45R/README.md)
+- [주펌프 보정 검토](review/pumps/README.md) · [펌프 검토 PDF](output/pdf/EBR-II_pump_pressure_audit.pdf)
 
-펌프 회전수만으로 계통 유량을 정할 수 없어 **하부 입구의 계산 압력표**를 동봉했다. 하류 저항, 발열, EM 전류 등 유량에 영향을 주는 조건을 바꿔 전체 유량을 다시 결정할 때만 `python -m tools.prepare_pressure --test SHRT17`을 실행한 뒤 해당 시험 네 단계를 순서대로 실행한다. 이 도구는 네 구성품의 시간별 수력 피드백을 사용해 압력표를 갱신한다. 평소 개별 실행에서는 다른 단계의 계산기를 호출하지 않는다.
-
-정상 기준은 SHRT-17의 0초 경계조건과 회전수를 유지한다. 각 실행 파일의 `--test`에 `NORMAL`, `SHRT17`, `SHRT45R` 중 하나를 지정한다. 예를 들어 다음 두 명령은 서로 다른 계산을 한다.
-
-```powershell
-# 전체 유로의 부력과 저항으로 운전점을 구하고 압력표를 저장한다.
-python -m tools.prepare_pressure --test NORMAL
-# 방금 저장한 압력표를 읽어 펌프 입구관 유량을 다시 푼다.
-python stage1_pumps.py --test NORMAL
-```
-
-대표 시각 표와 그림은 `python -m tools.summary`로 갱신한다. `python -m unittest -v`는 입력 구분, 네 경계의 물성 전달, 질량수지, 압력, EM 적용 횟수, 열수지와 노드 출력을 점검한다.
-
-## 900초 계산값
-
-|경계|SHRT-17 온도 K|유량 kg/s|SHRT-45R 온도 K|유량 kg/s|
-|---|---:|---:|---:|---:|
-|① 하부 플레넘 입구|624.71|12.145|616.93|28.814|
-|② 상부 플레넘 출구|674.16|11.896|690.34|28.223|
-|③ Z-pipe 출구|657.89|11.810|676.39|28.019|
-|④ IHX 1차 출구|565.59|11.785|559.33|27.960|
-
-![SHRT-17 네 경계의 온도와 상부 출구 유량](results/SHRT17/trend.svg)
-
-- ②의 노심 출구와 상부 플레넘 출구는 위치가 다르다. SHRT-17의 120초는 각각 707.32 K와 687.63 K다. `core_mix_K`와 `T_K`를 구분한다.
-- SHRT-17은 EM 전원이 차단된다. SHRT-45R은 900초에 약 1,766 Pa의 EM 양정이 더해진다. 두 시험의 출력과 다른 경계조건도 다르므로 유량 차이 전체를 EM 효과로 해석할 수 없다.
-- ④와 ①의 온도차는 고정 풀 경계에서 유지된다. 모든 수치는 계산값이다. 저유량에서 IHX의 상관식 적용 범위를 벗어나는 시점은 `low_Pe` 열에 표시했다. 검증된 안전 예측에 사용하지 않는다.
+기존 단계별 CSV는 초기 2영역 계통 모델의 이력이다. 최신 35채널 결과는 `results/coupled`에 있다.
