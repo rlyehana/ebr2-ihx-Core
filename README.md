@@ -2,7 +2,7 @@
 
 EBR-II의 정상 운전, SHRT-17 및 SHRT-45R을 계산하고 공개 계측 곡선과 비교한 검토본이다. 정상 운전점과 두 과도 계산의 재현을 확인했으며, 저압 분기 유량과 일부 온도 피크의 실험 검증은 남아 있다.
 
-**[노형 → 사고 시나리오 → 네 단계 수식 → 실행 방법](docs/analysis-guide.md)** · **[계산 결과와 실험 비교](results/coupled/README.md)**
+**[최종 보고서 PDF](output/pdf/EBR-II_Thermal_Hydraulics_Final.pdf)** · **[노형 → 사고 시나리오 → 네 단계 수식 → 실행 방법](docs/analysis-guide.md)** · **[계산 결과와 실험 비교](results/coupled/README.md)**
 
 ## 1. 노형과 계산할 시험
 

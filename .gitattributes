@@ -2,6 +2,7 @@
 /results/**/*.csv text eol=lf
 /results/**/*.md text eol=lf
 /results/**/*.svg text eol=lf
+/output/pdf/*.pdf binary
 /*.py text eol=lf
 /analysis/*.py text eol=lf
 /tools/*.py text eol=lf
