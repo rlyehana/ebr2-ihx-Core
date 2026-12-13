@@ -97,13 +97,15 @@ def node_rows(core, time):
                     )
 
 
-def run(test, step, end, output):
+def run(test, step, end, output, *, heat_shape=None, observe=None):
     pump, core, hot_leg, ihx = build_case(test)
     history, nodes = [], []
     last_step = round(end / step)
     for i in range(last_step + 1):
         time = i * step
         dt = step if i else 0.0
+        if heat_shape is not None:
+            heat_shape(core, time)
         if i:
             core.prepare()
 
@@ -179,6 +181,8 @@ def run(test, step, end, output):
         )
         if time in PROFILE_TIMES or i == last_step:
             nodes.extend(node_rows(core, time))
+        if observe is not None:
+            observe(core, time, second["power_W"])
     folder = Path(output) / test
     folder.mkdir(exist_ok=True, parents=True)
     save(folder / "history.csv", history)

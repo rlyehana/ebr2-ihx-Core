@@ -4,6 +4,8 @@ EBR-II의 정상 운전, SHRT-17 및 SHRT-45R을 계산하고 공개 계측 곡�
 
 **[최종 보고서 PDF](output/pdf/EBR-II_Thermal_Hydraulics_Final.pdf)** · **[계통 연동 계산 코드](analysis/run.py)** · **[계산 결과와 실험 비교](results/coupled/README.md)** · **[모델과 수식](docs/analysis-guide.md)**
 
+**[사고 중 R–Z 2군·국부 온도 추가 분석](docs/transient-rz.md)** · **[두 시험의 애니메이션과 CSV](results/transient-rz/README.md)** · **[추가 분석 PDF](output/pdf/EBR-II_Transient_RZ_Sensitivity.pdf)**
+
 ## 1. 노형과 계산할 시험
 
 EBR-II는 풀형 소듐냉각 고속로다. 주펌프 두 대의 고압·저압 분기가 노심 안쪽과 외곽을 별도로 공급한다. 냉각재는 상부 플레넘에서 섞여 Z-pipe와 중간열교환기(IHX)를 거쳐 외부 풀로 돌아온다.

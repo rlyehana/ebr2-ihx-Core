@@ -1,0 +1,7 @@
+﻿signal,time_s,temperature_K,group,assembly_type,z_center_m,zone
+fuel_center_est,102.0,923.0366119745271,25,Partial,0.322875,active
+driver_mean,73.0,888.4466409705935,20,Driver,0.35362499999999997,active
+driver_center_est,73.0,888.8803381327391,20,Driver,0.35362499999999997,active
+driver_clad,73.0,887.695525933853,20,Driver,0.35362499999999997,active
+blanket_mean,0.0,773.7783551302459,11,Blanket,0.35362499999999997,active
+bulk,105.0,921.4329924281008,25,Partial,0.35362499999999997,active
