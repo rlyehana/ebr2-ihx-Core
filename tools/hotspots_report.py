@@ -31,6 +31,8 @@ NIST = "https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.2273.pdf#page=4
 IAEA = "https://www-pub.iaea.org/MTCD/Publications/PDF/TE-1819_web.pdf#page=69"
 ANL = "https://publications.anl.gov/anlpubs/2023/04/181948.pdf#page=170"
 GH = "https://github.com/rlyehana/ebr2-ihx-Core"
+AUDIT_URL = GH + "/blob/main/results/transient-rz/peak-audit/"
+MOOSE_DATA = "https://raw.githubusercontent.com/idaholab/moose/next/modules/subchannel/validation/EBR-II/"
 
 
 def fonts():
@@ -157,8 +159,159 @@ def result_page(case, directory):
     ]
 
 
+def peak_recheck(audit):
+    rows = [r for r in read(audit / "timestep_peaks.csv") if r["mode"] == "rz"]
+    trials = {
+        name: sorted(
+            (r for r in rows if r["case"] == name.replace("-", "")),
+            key=lambda r: float(r["dt_s"]),
+        )
+        for name in ("SHRT-17", "SHRT-45R")
+    }
+    best = [(case, group[0]) for case, group in trials.items()]
+    peaks = [
+        [
+            case,
+            f"{float(r['peak_fuel_center_K']):.2f}",
+            f"{float(r['time_s']):.2f}",
+            f"{r['assembly_type']} {r['group']}<br/>{100 * float(r['z_center_m']):.2f} cm",
+            f"{r['dt_s']} / {r['end_s']}",
+        ]
+        for case, r in best
+    ]
+    spread = []
+    for case, group in trials.items():
+        spread.append(
+            [
+                case,
+                " → ".join(
+                    f"{float(r['peak_fuel_center_K']):.2f}" for r in reversed(group)
+                ),
+                f"{float(group[0]['peak_fuel_center_K']) - float(group[1]['peak_fuel_center_K']):+.2f}",
+            ]
+        )
+    replay = {
+        (r["dt_s"], r["flow_source"], r["inlet_source"], r["heat_source"]): float(
+            r["peak_K"]
+        )
+        for r in read(audit / "partial25_replay.csv")
+    }
+    original = replay["0.5", "coarse", "coarse", "coarse"]
+    exchanged = replay["0.5", "fine", "fine", "fine"]
+    fine = replay["0.125", "fine", "fine", "fine"]
+    tests = [
+        ("채널 유량만 교체", ("0.5", "fine", "coarse", "coarse")),
+        ("활성부 입구 온도만 교체", ("0.5", "coarse", "fine", "coarse")),
+        ("발열 이력만 교체", ("0.5", "coarse", "coarse", "fine")),
+        ("세 입력 모두 교체", ("0.5", "fine", "fine", "fine")),
+    ]
+    effects = []
+    for name, key in tests:
+        value = replay[key]
+        delta = value - original
+        effects.append(
+            [
+                name,
+                f"{value:.2f}",
+                f"{delta:+.2f}" if abs(delta) >= 0.001 else "절댓값 0.001 미만",
+            ]
+        )
+
+    return [
+        PageBreak(),
+        title("연료 중심 최고온도 재검토"),
+        phrase(
+            "두 시험의 0~900초 기본 적분에서 찾은 최고점 주변을 더 작은 시간 간격으로 "
+            "재계산했다. 아래 값은 동일한 신연료 근사 모델의 연료 중심 추정값이다. z는 가열부 하단 기준이다."
+        ),
+        table(
+            ["시험", "계산 최고 [K]", "시각 [s]", "그룹 · z", "간격 / 종료 [s]"],
+            peaks,
+            [84, 94, 77, 140, 110],
+        ),
+        Spacer(1, 12),
+        section("시간 간격을 줄였을 때의 수렴"),
+        table(
+            ["시험", "0.5초부터 단계별 최고온도 [K]", "마지막 증분 [K]"],
+            spread,
+            [83, 307, 115],
+        ),
+        Spacer(1, 12),
+        section("SHRT-17에서 6.7 K가 오른 이유"),
+        phrase(
+            f"시간 간격을 0.5초에서 0.125초로 줄이면 그룹 25의 최고치가 "
+            f"{original:.2f} K에서 {fine:.2f} K로 {fine - original:.2f} K 올라갔다. "
+            "0.5초 열전달 적분에 세분화 계산의 입력을 하나씩 교체해 영향을 확인했다."
+        ),
+        table(
+            ["0.5초 열전달 계산의 입력 변경", "최고 [K]", "기준과 차이 [K]"],
+            effects,
+            [265, 99, 141],
+        ),
+        Spacer(1, 10),
+        phrase(
+            f"세 입력을 교체한 상태에서 열전달 적분 간격도 줄이자 {fine - exchanged:.2f} K가 더 올랐다. "
+            "가장 큰 원인은 저유량 구간의 채널 유량 이력 차이다. 최고점 부근의 최소 Pe는 약 2.3으로 "
+            "코드가 사용하는 Mikityuk 상관식 적용 하한 30보다 낮다. 저유량 열전달 외삽에 따른 불확실성은 수치 수렴과 별개다."
+        ),
+        source("시간 간격별 피크 CSV", AUDIT_URL + "timestep_peaks.csv"),
+        source(
+            "그룹 25 유량·입구온도·발열 교체 계산", AUDIT_URL + "partial25_replay.csv"
+        ),
+    ]
+
+
+def experimental_recheck(audit):
+    rows = [
+        [
+            r["case"].replace("SHRT", "SHRT-"),
+            f"{float(r['sensor_reference_peak_K']):.2f} / {float(r['sensor_reference_peak_s']):.2f}",
+            f"{float(r['bulk_sampled_peak_K']):.2f} / {float(r['bulk_sampled_peak_s']):g}",
+        ]
+        for r in read(audit / "xx09_sensor_peak_context.csv")
+    ]
+    return [
+        PageBreak(),
+        title("실험 대조와 남은 한계"),
+        phrase(
+            "XX09의 가열부 하단에서 약 32.2 cm인 TTC-31 공개 계측 곡선을 비교했다. "
+            "실험 신호는 한 지점의 국부 소듐 온도이며, 계산값은 같은 높이에서 보간한 그룹 22의 단면 평균 소듐 온도다."
+        ),
+        table(
+            ["시험", "실험 TTC-31 최고 [K / s]", "계산 G22 벌크 최고 [K / s]"],
+            rows,
+            [90, 201, 214],
+        ),
+        Spacer(1, 9),
+        Image(str(audit / "peak_and_sensor_checks.png"), width=495, height=318),
+        Spacer(1, 7),
+        phrase(
+            "SHRT-45R에서 계산 벌크 피크는 TTC-31 피크보다 약 37초 늦었다. "
+            "TTC-31 계측 지점은 최고온도를 추정한 G32 연료 중심과 물리량 및 위치가 다르므로 "
+            "두 온도가 수치상 가깝다는 사실만으로 최고 연료온도를 검증할 수 없다.",
+            size=9.9,
+            leading=15.3,
+        ),
+        section("현재 모델의 계산값으로 보고하는 범위"),
+        phrase(
+            "129C·138B의 집합체별 연소 핵종 조성과 제어봉 위치별 2군 상수 원본이 확보되지 않았다. "
+            "시간 간격의 영향은 정량화했지만 실제 장전에 따른 공간 발열 재분포와 가장 뜨거운 실제 핀은 "
+            "아직 검증되지 않았다. 두 최고값은 현 모델 계산값으로 기록하며 비등·피복 손상·안전 한계 판정은 보류한다.",
+            size=9.9,
+            leading=15.3,
+        ),
+        source("INL XX09 TTC-31 공개 곡선 · SHRT-17", MOOSE_DATA + "TTC-31_EXP.csv"),
+        source("INL XX09 TTC-31 공개 곡선 · SHRT-45R", MOOSE_DATA + "TTC-31_EXP45.csv"),
+        source(
+            "ANL-ARC-228 Rev.1 · 연료 및 블랭킷 전자 부록 안내",
+            "https://publications.anl.gov/anlpubs/2018/05/143362.pdf#page=53",
+        ),
+    ]
+
+
 def build(results, target):
     fonts()
+    audit = results / "peak-audit"
     story = [
         title("사고 중 EBR-II 노심의<br/>국부 발열과 온도"),
         phrase(
@@ -210,8 +363,19 @@ def build(results, target):
             BLUE,
         ),
         source("ANL SHRT-45R의 실험 출력 경계 비교", ANL),
-        PageBreak(),
     ]
+    if audit.is_dir():
+        story.append(
+            phrase(
+                "정밀 시간 간격 재검토에서는 SHRT-17 931.43 K, SHRT-45R 979.26 K를 "
+                "현재 모델의 최고 연료 중심 추정값으로 정리했다. 계산 구간과 실험 대조는 5~6쪽에 있다.",
+                10.3,
+                17,
+                True,
+                BLUE,
+            )
+        )
+    story.append(PageBreak())
     for case in ("SHRT-17", "SHRT-45R"):
         story.extend(result_page(case, results / case.replace("-", "")))
         story.append(PageBreak())
@@ -304,6 +468,9 @@ def build(results, target):
             ),
         ]
     )
+    if audit.is_dir():
+        story.extend(peak_recheck(audit))
+        story.extend(experimental_recheck(audit))
     target.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(
         str(target),
